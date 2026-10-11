@@ -28,7 +28,7 @@
 on init
     # Required by vold fscrypt provisioning even with the v2 kernel keyring.
     install_keyring
-    write /sys/class/backlight/panel0-backlight/brightness 2784
+    write /sys/class/backlight/panel0-backlight/brightness 409
     setprop sys.usb.configfs 1
 
 on property:ro.boot.usbcontroller=*
