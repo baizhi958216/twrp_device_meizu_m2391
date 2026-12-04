@@ -103,4 +103,4 @@ TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.1.so
 
 # Preserve the SDK-32 runtime before the generic init_boot ramdisk is merged.
-BOARD_RECOVERY_IMAGE_PREPARE = bash $(DEVICE_PATH)/prepare-recovery-ramdisk.sh $(TARGET_RECOVERY_ROOT_OUT)
+BOARD_RECOVERY_IMAGE_PREPARE = bash $(DEVICE_PATH)/prepare-recovery-ramdisk.sh $(TARGET_RECOVERY_ROOT_OUT) $(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/init_second_stage.recovery_intermediates/init

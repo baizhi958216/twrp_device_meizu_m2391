@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 RAMDISK=${1:?Pass the TWRP recovery ramdisk directory}
+INIT_BINARY=${2:?Pass the original recovery second-stage init executable}
 DEST="$RAMDISK/system/lib64/recovery-bionic"
 mkdir -p "$DEST"
 for library in libc.so libdl.so libm.so ld-android.so; do
@@ -28,11 +29,8 @@ done
 # The slot's first-stage init invokes /system/bin/init after module loading.
 # A static launcher can restore these files even if the linker was overwritten.
 launcher="$RAMDISK/system/bin/m2391-restore-runtime"
-if ! cmp -s "$launcher" "$RAMDISK/system/bin/init"; then
-    cp -p "$RAMDISK/system/bin/init" "$saved/init"
-    cp --remove-destination "$launcher" "$RAMDISK/system/bin/init"
-fi
-test -s "$saved/init"
+cp -p "$INIT_BINARY" "$saved/init"
+cp --remove-destination "$launcher" "$RAMDISK/system/bin/init"
 
 # The AOSP hook runs after these manifests were generated. Include the copies.
 if [ -f "$RAMDISK/ramdisk-files.txt" ]; then
