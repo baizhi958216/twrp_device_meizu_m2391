@@ -1,0 +1,43 @@
+--- a/KeyUtil.cpp
++++ b/KeyUtil.cpp
+@@ -182,7 +182,7 @@
+ // This allows for the given key to be installed back into filesystem keyring.
+ // For more context see reloadKeyFromSessionKeyring.
+ static bool installProvisioningKey(const KeyBuffer& key, const std::string& ref,
+-                                   const fscrypt_key_specifier& key_spec) {
++                                   const fscrypt_key_specifier& key_spec, bool hw_wrapped) {
+     key_serial_t device_keyring;
+     if (!fscryptKeyring(&device_keyring)) return false;
+ 
+@@ -193,8 +193,20 @@
+     memcpy(provisioning_key.raw, key.data(), key.size());
+     provisioning_key.type = key_spec.type;
+ 
+-    key_serial_t key_id = add_key("fscrypt-provisioning", ref.c_str(), (void*)&provisioning_key,
+-                                  buf.size(), device_keyring);
++    // The SDK 32 header names this UAPI word __reserved. New kernels use it
++    // for the provisioning payload's flags, including HW_WRAPPED (bit 0).
++    // Keep the legacy wrappedkey_v0 ioctl flag: it selects the on-disk format.
++    constexpr uint32_t kProvisioningHwWrapped = 1;
++    provisioning_key.__reserved = hw_wrapped ? kProvisioningHwWrapped : 0;
++    auto addProvisioning = [&]() {
++        return add_key("fscrypt-provisioning", ref.c_str(), buf.data(), buf.size(), device_keyring);
++    };
++    key_serial_t key_id = addProvisioning();
++    if (key_id == -1 && hw_wrapped && errno == EINVAL) {
++        // 5.15 rejects nonzero reserved bits. Retry the same wrapped bytes.
++        provisioning_key.__reserved = 0;
++        key_id = addProvisioning();
++    }
+     if (key_id == -1) {
+         PLOG(ERROR) << "Failed to insert fscrypt-provisioning key for " << ref
+                     << " into session keyring";
+@@ -314,7 +326,7 @@
+     std::string ref = keyrefstring(policy->key_raw_ref);
+     LOG(INFO) << "Installed fscrypt key with ref " << ref << " to " << mountpoint;
+ 
+-    if (!installProvisioningKey(key, ref, arg->key_spec)) return false;
++    if (!installProvisioningKey(key, ref, arg->key_spec, options.use_hw_wrapped_key)) return false;
+     return true;
+ }
+ 
