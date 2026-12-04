@@ -86,7 +86,9 @@ int main(int argc, char** argv) {
     auto slash = fingerprint.rfind('/', colon);
     if (colon == std::string::npos || slash == std::string::npos) return 1;
     auto device = fingerprint.substr(slash + 1, colon - slash - 1);
-    if ((release != "16" && release != "17") || !is_patch_date(patch) ||
+    const bool supported_release = release == "16" || release == "17" ||
+                                   (release == "13" && device == "meizu20Pro");
+    if (!supported_release || !is_patch_date(patch) ||
         !is_patch_date(vendor_patch) || (device != "meizu20Pro" && device != "m2391")) {
         fputs("Unsupported m2391 slot properties\n", stderr);
         return 1;
