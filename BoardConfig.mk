@@ -44,11 +44,10 @@ TARGET_COPY_OUT_VENDOR := vendor
 BOARD_AVB_ENABLE := true
 BOARD_AVB_RECOVERY_ADD_HASH_FOOTER_ARGS += --rollback_index 1
 
-# System properties must match this OTA for KeyMint version checks.
+# Build-time defaults. The boot-slot profile supplies the runtime KeyMint properties.
 # These do not change the TWRP source SDK or the stock recovery boot header.
 PLATFORM_VERSION := 17.0.0
 PLATFORM_VERSION_LAST_STABLE := 17
-# Match the installed Android 17 ROM before the KeyMint HAL starts.
 PLATFORM_SECURITY_PATCH := 2026-10-01
 
 # Values from vendor/recovery, not the ROM system version.
