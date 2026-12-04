@@ -1,6 +1,6 @@
-# TWRP device tree for MEIZU 20 Pro
+# OrangeFox device tree for MEIZU 20 Pro
 
-TWRP device tree for the MEIZU 20 Pro (`m2391`).
+OrangeFox R12.0 (fox_12.1) device tree for the MEIZU 20 Pro (`m2391`).
 
 ## Device specifications
 
@@ -38,50 +38,20 @@ TWRP device tree for the MEIZU 20 Pro (`m2391`).
 
 ### GitHub Actions
 
-Open **Actions → Build TWRP → Run workflow**, select the device-tree branch,
-and choose 4 parallel jobs (or 2 to reduce memory use). The workflow builds
-`recoveryimage` on an Ubuntu 22.04 runner using the `twrp-12.1` minimal manifest
-and applies all device patches through `build.sh`.
+Use the **Build OrangeFox** workflow with the `orangefox` branch. It builds both the standalone recovery image and the recovery installer ZIP, and saves their SHA-256 checksums.
 
-Successful runs provide a `twrp-m2391-<run>` artifact containing `recovery.img`,
-its SHA-256 checksum, AVB information, the resolved source manifest, and the
-device-tree commit. Images are retained for 30 days. Build logs are uploaded
-even on failure and retained for 14 days. Runs are started manually.
+### Local build
 
-### 1. Fetch the TWRP sources
-
-Use the official [TWRP minimal manifest](https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp/tree/twrp-12.1):
+From the official OrangeFox sync script checkout, initialize a dedicated source directory:
 
 ```bash
-mkdir twrp
-cd twrp
-repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
-repo sync -j8
-```
-
-### 2. Add the device tree
-
-Place the complete device tree at `device/meizu/m2391` inside the source checkout. Confirm that these files exist:
-
-```text
-device/meizu/m2391/BoardConfig.mk
-device/meizu/m2391/twrp_m2391.mk
-device/meizu/m2391/build.sh
-```
-
-### 3. Build the recovery image
-
-Run from the TWRP source root:
-
-```bash
+bash orangefox_sync.sh --branch 12.1 --path "$HOME/orangefox-12.1"
+cd "$HOME/orangefox-12.1"
+git clone --branch orangefox https://github.com/baizhi958216/twrp_device_meizu_m2391 device/meizu/m2391
 JOBS=8 bash device/meizu/m2391/build.sh
 ```
 
-Output:
-
-```text
-out/target/product/m2391/recovery.img
-```
+The build script applies the device patches. The outputs are `out/target/product/m2391/recovery.img` and `out/target/product/m2391/OrangeFox-*.zip`.
 
 ## Installation
 

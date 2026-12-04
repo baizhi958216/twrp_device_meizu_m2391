@@ -2,7 +2,9 @@
 system /system erofs ro wait,slotselect,avb=vbmeta_system,logical,avb_keys=/avb/q-gsi.avbpubkey:/avb/r-gsi.avbpubkey:/avb/s-gsi.avbpubkey:/avb/t-gsi.avbpubkey
 system /system ext4 ro wait,slotselect,avb=vbmeta_system,logical,avb_keys=/avb/q-gsi.avbpubkey:/avb/r-gsi.avbpubkey:/avb/s-gsi.avbpubkey:/avb/t-gsi.avbpubkey:/avb/u-gsi.avbpubkey
 system_ext /system_ext erofs ro wait,slotselect,avb=vbmeta_system,logical
+system_ext /system_ext ext4 ro wait,slotselect,avb=vbmeta_system,logical
 product /product erofs ro wait,slotselect,avb=vbmeta_system,logical
+product /product ext4 ro wait,slotselect,avb=vbmeta_system,logical
 vendor /vendor erofs ro wait,slotselect,avb=vbmeta,logical
 vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,avb=vbmeta,logical
 system_dlkm /system_dlkm erofs ro wait,slotselect,avb=vbmeta,logical

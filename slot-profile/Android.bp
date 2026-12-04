@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+cc_binary {
+    name: "m2391-slot-profile",
+    recovery: true,
+    srcs: ["slot_profile.cpp"],
+    shared_libs: ["libcrypto"],
+    static_libs: ["libavb"],
+}
+
+cc_binary {
+    name: "m2391-restore-runtime",
+    recovery: true,
+    static_executable: true,
+    static_libs: ["libc"],
+    srcs: ["restore_runtime.c"],
+    stl: "none",
+}

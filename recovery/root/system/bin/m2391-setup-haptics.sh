@@ -12,9 +12,21 @@ cleanup() {
 trap cleanup EXIT
 setprop m2391.haptics.status starting
 fail() { echo "$*"; setprop m2391.haptics.status unavailable; exit 1; }
-# An original module can return success without registering its driver in
-# recovery. Do NOT unload it: its exit calls i2c_del_driver unconditionally.
-[ ! -d /sys/module/haptic_hv ] || fail "Module already loaded; reboot before retry"
+wait_for_motor() {
+    n=0
+    while [ ! -w /sys/class/meizu/motor/set_mback ] ||
+          ! grep -q 'ram_num = 20' /sys/class/meizu/motor/ram_num 2>/dev/null; do
+        n=$((n + 1))
+        [ "$n" -le 20 ] || fail "AW8697 probe/waveform initialization timed out"
+        sleep 1
+    done
+    touch /tmp/m2391-haptics-ready
+    setprop m2391.haptics.status ready
+}
+if [ -d /sys/module/haptic_hv ] && grep -q 'ram_num = 20' /sys/class/meizu/motor/ram_num 2>/dev/null; then
+    wait_for_motor
+    exit 0
+fi
 slot=$(getprop ro.boot.slot_suffix)
 case "$slot" in _a|_b) ;; *) fail "Invalid slot suffix" ;; esac
 n=0
@@ -23,10 +35,26 @@ while [ ! -b "/dev/block/mapper/vendor_dlkm$slot" ] || [ ! -b "/dev/block/mapper
     [ "$n" -le 60 ] || fail "Logical partitions unavailable"
     sleep 1
 done
-mount -t erofs -o ro "/dev/block/mapper/vendor_dlkm$slot" "$base/vendor_dlkm" || fail "vendor_dlkm mount failed"
 mount -t erofs -o ro "/dev/block/mapper/vendor$slot" "$base/vendor" || fail "vendor mount failed"
+# Stage and label only Awinic waveforms before the driver's first request.
+mkdir -p /lib/firmware
+[ -f "$base/vendor/firmware/aw_170hz.bin" ] || fail "Missing Awinic waveform"
+for src in "$base/vendor"/firmware/aw_*.bin; do
+    dst="/lib/firmware/${src##*/}"
+    cp "$src" "$dst" || fail "Cannot stage ${src##*/}"
+    chcon u:object_r:m2391_haptics_firmware:s0 "$dst" || fail "Cannot label ${src##*/}"
+done
+if [ -d /sys/module/haptic_hv ]; then
+    if [ -w /sys/class/meizu/motor/ram_update ]; then
+        echo 1 > /sys/class/meizu/motor/ram_update || fail "Cannot request waveform reload"
+    fi
+    wait_for_motor
+    exit 0
+fi
+mount -t erofs -o ro "/dev/block/mapper/vendor_dlkm$slot" "$base/vendor_dlkm" || fail "vendor_dlkm mount failed"
 src="$base/vendor_dlkm/lib/modules/haptic_hv.ko"
 hash=$(sha256sum "$src"); hash=${hash%% *}
+expected=
 case "$hash" in
     39c255a1f5198216f1a8a3b9a0be1033ecbc98994abcce5b1a03b93f2debdee5)
         offset=102272
@@ -37,28 +65,19 @@ case "$hash" in
         offset=102256
         expected=563b7469b854b19a7b179173a3ab1b664a3c4588751b626a3bb6296cb55a4123
         ;;
-    *) fail "Unreviewed module SHA-256: $hash" ;;
+    *) # Community kernels provide a native module for the current slot.
+        [ "$(getprop ro.product.device)" = m2391 ] || fail "Unreviewed Flyme module: $hash"
+        ;;
 esac
-echo "Current-slot module SHA-256: $hash; branch offset: $offset"
+echo "Current-slot module SHA-256: $hash"
 cp "$src" "$base/haptic_hv.ko"
 # .init.text + 0x1c: b.eq skip_init -> b normal_init (+0x38).
 # Both complete input and output hashes are required; no generic byte scanning.
-printf '\016\000\000\024' | dd of="$base/haptic_hv.ko" bs=1 seek="$offset" conv=notrunc 2>/dev/null
-actual=$(sha256sum "$base/haptic_hv.ko"); actual=${actual%% *}
-[ "$actual" = "$expected" ] || fail "Patched module hash mismatch"
-# Kernel request_firmware looks here. Copy only Awinic RAM waveforms into RAM.
-mkdir -p /lib/firmware
-[ -f "$base/vendor/firmware/aw_170hz.bin" ] || fail "Missing Awinic waveform"
-cp "$base/vendor"/firmware/aw_*.bin /lib/firmware/
+if [ -n "$expected" ]; then
+    printf '\016\000\000\024' | dd of="$base/haptic_hv.ko" bs=1 seek="$offset" conv=notrunc 2>/dev/null
+    actual=$(sha256sum "$base/haptic_hv.ko"); actual=${actual%% *}
+    [ "$actual" = "$expected" ] || fail "Patched module hash mismatch"
+fi
 cleanup
 insmod "$base/haptic_hv.ko" || fail "Module load failed (kernel ABI checks retained)"
-n=0
-while ! grep -q 'ram_num = 20' /sys/class/meizu/motor/ram_num 2>/dev/null; do
-    n=$((n + 1))
-    [ "$n" -le 20 ] || fail "AW8697 probe/waveform initialization timed out"
-    sleep 1
-done
-# TWRP's device-specific path uses the finite mBack waveform, never enable.
-touch /tmp/m2391-haptics-ready
-setprop m2391.haptics.status ready
-echo "AW8697 ready; stock mBack one-shot waveform enabled"
+wait_for_motor

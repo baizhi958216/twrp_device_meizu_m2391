@@ -7,6 +7,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/compression.mk)
 
 PRODUCT_PACKAGES += \
+    m2391-restore-runtime \
+    m2391-slot-profile \
     update_engine_sideload \
     fastbootd \
     android.hardware.fastboot@1.1-impl-mock \

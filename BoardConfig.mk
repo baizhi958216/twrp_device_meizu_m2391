@@ -8,6 +8,7 @@ TARGET_CPU_VARIANT := generic
 TARGET_CPU_ABI := arm64-v8a
 TARGET_CPU_ABI2 :=
 TARGET_BOARD_PLATFORM := kalama
+BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy
 TARGET_BOOTLOADER_BOARD_NAME := kalama
 TARGET_NO_BOOTLOADER := true
 
@@ -44,11 +45,10 @@ TARGET_COPY_OUT_VENDOR := vendor
 BOARD_AVB_ENABLE := true
 BOARD_AVB_RECOVERY_ADD_HASH_FOOTER_ARGS += --rollback_index 1
 
-# System properties must match this OTA for KeyMint version checks.
+# Build-time defaults. KeyMint receives the active slot profile at runtime.
 # These do not change the TWRP source SDK or the stock recovery boot header.
 PLATFORM_VERSION := 17.0.0
 PLATFORM_VERSION_LAST_STABLE := 17
-# Match the installed Android 17 ROM before the KeyMint HAL starts.
 PLATFORM_SECURITY_PATCH := 2026-10-01
 
 # Values from vendor/recovery, not the ROM system version.
@@ -101,3 +101,5 @@ TW_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@3.0.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.0.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.1.so
+
+BOARD_RECOVERY_IMAGE_PREPARE = bash $(DEVICE_PATH)/prepare-recovery-ramdisk.sh $(TARGET_RECOVERY_ROOT_OUT) $(TARGET_OUT_INTERMEDIATES)/EXECUTABLES/init_second_stage.recovery_intermediates/init
