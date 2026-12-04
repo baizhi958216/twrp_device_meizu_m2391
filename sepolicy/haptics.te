@@ -1,0 +1,8 @@
+# The recovery loader stages the current slot's Awinic RAM waveforms in rootfs.
+recovery_only(`
+  type m2391_haptics_firmware, file_type;
+  allow recovery rootfs:file relabelfrom;
+  allow recovery m2391_haptics_firmware:file { getattr open write setattr relabelto };
+  allow kernel m2391_haptics_firmware:file r_file_perms;
+  allow kernel m2391_haptics_firmware:system firmware_load;
+')

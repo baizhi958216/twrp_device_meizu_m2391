@@ -23,7 +23,7 @@ wait_for_motor() {
     touch /tmp/m2391-haptics-ready
     setprop m2391.haptics.status ready
 }
-if [ -d /sys/module/haptic_hv ]; then
+if [ -d /sys/module/haptic_hv ] && grep -q 'ram_num = 20' /sys/class/meizu/motor/ram_num 2>/dev/null; then
     wait_for_motor
     exit 0
 fi
@@ -35,8 +35,23 @@ while [ ! -b "/dev/block/mapper/vendor_dlkm$slot" ] || [ ! -b "/dev/block/mapper
     [ "$n" -le 60 ] || fail "Logical partitions unavailable"
     sleep 1
 done
-mount -t erofs -o ro "/dev/block/mapper/vendor_dlkm$slot" "$base/vendor_dlkm" || fail "vendor_dlkm mount failed"
 mount -t erofs -o ro "/dev/block/mapper/vendor$slot" "$base/vendor" || fail "vendor mount failed"
+# Stage and label only Awinic waveforms before the driver's first request.
+mkdir -p /lib/firmware
+[ -f "$base/vendor/firmware/aw_170hz.bin" ] || fail "Missing Awinic waveform"
+for src in "$base/vendor"/firmware/aw_*.bin; do
+    dst="/lib/firmware/${src##*/}"
+    cp "$src" "$dst" || fail "Cannot stage ${src##*/}"
+    chcon u:object_r:m2391_haptics_firmware:s0 "$dst" || fail "Cannot label ${src##*/}"
+done
+if [ -d /sys/module/haptic_hv ]; then
+    if [ -w /sys/class/meizu/motor/ram_update ]; then
+        echo 1 > /sys/class/meizu/motor/ram_update || fail "Cannot request waveform reload"
+    fi
+    wait_for_motor
+    exit 0
+fi
+mount -t erofs -o ro "/dev/block/mapper/vendor_dlkm$slot" "$base/vendor_dlkm" || fail "vendor_dlkm mount failed"
 src="$base/vendor_dlkm/lib/modules/haptic_hv.ko"
 hash=$(sha256sum "$src"); hash=${hash%% *}
 expected=
@@ -63,10 +78,6 @@ if [ -n "$expected" ]; then
     actual=$(sha256sum "$base/haptic_hv.ko"); actual=${actual%% *}
     [ "$actual" = "$expected" ] || fail "Patched module hash mismatch"
 fi
-# Kernel request_firmware looks here. Copy only Awinic RAM waveforms into RAM.
-mkdir -p /lib/firmware
-[ -f "$base/vendor/firmware/aw_170hz.bin" ] || fail "Missing Awinic waveform"
-cp "$base/vendor"/firmware/aw_*.bin /lib/firmware/
 cleanup
 insmod "$base/haptic_hv.ko" || fail "Module load failed (kernel ABI checks retained)"
 wait_for_motor

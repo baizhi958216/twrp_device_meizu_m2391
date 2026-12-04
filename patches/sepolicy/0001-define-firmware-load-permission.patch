@@ -1,0 +1,10 @@
+--- a/private/access_vectors
++++ b/private/access_vectors
+@@ -374,6 +374,7 @@ class system
+ 	syslog_console
+ 	module_request
+ 	module_load
++	firmware_load
+ }
+ 
+ #
