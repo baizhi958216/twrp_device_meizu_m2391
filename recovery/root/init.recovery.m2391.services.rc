@@ -47,3 +47,10 @@ service m2391.flashlight /system/bin/m2391-setup-flashlight.sh
     disabled
     oneshot
     seclabel u:r:recovery:s0
+
+service m2391.battery /system/bin/m2391-setup-battery.sh
+    user root
+    group root
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0

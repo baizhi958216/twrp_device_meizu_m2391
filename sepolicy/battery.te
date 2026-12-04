@@ -1,0 +1,8 @@
+# Only the active slot's staged ADSP and ADSP DTB segments receive this type.
+recovery_only(`
+  type m2391_adsp_firmware, file_type;
+  allow recovery rootfs:file relabelfrom;
+  allow recovery m2391_adsp_firmware:file { getattr open read write setattr rename unlink relabelto };
+  allow kernel m2391_adsp_firmware:file r_file_perms;
+  allow kernel m2391_adsp_firmware:system firmware_load;
+')

@@ -65,6 +65,7 @@ on boot
     start health-hal-2-1
     start m2391.haptics
     start m2391.flashlight
+    start m2391.battery
     start m2391.boot-hal
     start m2391.qseecomd
 
