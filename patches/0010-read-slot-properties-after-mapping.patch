@@ -1,0 +1,17 @@
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -272,6 +272,14 @@
+ 	fstabFile = fopen("/etc/twrp.flags", "rt");
+ 	if (Get_Super_Status()) {
+ 		Setup_Super_Devices();
++#ifdef TW_INCLUDE_CRYPTO
++		// post-fs can read vbmeta, but only now are boot-slot logical devices available.
++		if (recovery_mode && !android::base::GetBoolProperty("twrp.m2391.profile_ready", false)) {
++			if (TWFunc::Exec_Cmd("/system/bin/sh /system/bin/m2391-slot-profile.sh --mapped") != 0) {
++				LOGERR("Cannot read boot slot properties after mapping super\n");
++			}
++		}
++#endif
+ 	}
+ 	if (fstabFile != NULL) {
+ 		LOGINFO("Reading /etc/twrp.flags\n");

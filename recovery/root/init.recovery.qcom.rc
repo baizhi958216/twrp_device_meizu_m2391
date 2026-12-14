@@ -66,7 +66,9 @@ on boot
     start m2391.haptics
     start m2391.boot-hal
     start m2391.qseecomd
+    setprop twrp.m2391.boot_ready 1
 
-on boot && property:twrp.m2391.profile_ready=1
+# Profiles read from build.prop become ready after TWRP maps super.
+on property:twrp.m2391.boot_ready=1 && property:twrp.m2391.profile_ready=1
     start m2391.keymint
     start m2391.gatekeeper
