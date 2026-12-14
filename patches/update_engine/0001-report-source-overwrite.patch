@@ -1,0 +1,20 @@
+diff --git a/aosp/dynamic_partition_control_android.cc b/aosp/dynamic_partition_control_android.cc
+index 85a34d4..6ef97d9 100644
+--- a/aosp/dynamic_partition_control_android.cc
++++ b/aosp/dynamic_partition_control_android.cc
+@@ -850,7 +850,14 @@ bool DynamicPartitionControlAndroid::PrepareDynamicPartitionsForUpdate(
+ 
+   auto target_device =
+       device_dir.Append(GetSuperPartitionName(target_slot)).value();
+-  return StoreMetadata(target_device, builder.get(), target_slot);
++  TEST_AND_RETURN_FALSE(StoreMetadata(target_device, builder.get(), target_slot));
++  // Further writes can reuse source extents even if the payload fails later.
++  // Keep this signal for the current recovery boot only.
++  if (delete_source && IsRecovery() &&
++      !android::base::SetProperty("twrp.super.source_stale", "1")) {
++    LOG(ERROR) << "Cannot notify recovery of invalid source mappings";
++  }
++  return true;
+ }
+ 
+ DynamicPartitionControlAndroid::SpaceLimit

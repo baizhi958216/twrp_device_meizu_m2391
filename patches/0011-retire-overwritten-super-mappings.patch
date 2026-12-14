@@ -1,0 +1,95 @@
+diff --git a/partition.cpp b/partition.cpp
+index 36010d9..1f14e31 100644
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -1585,6 +1585,8 @@ bool TWPartition::Is_File_System_Writable(void) {
+ }
+ 
+ bool TWPartition::Mount(bool Display_Error) {
++	if (Super_Mapping_Stale)
++		return false;
+ 	int exfat_mounted = 0;
+ 	unsigned int flags = Mount_Flags;
+ 
+@@ -3101,6 +3103,8 @@ bool TWPartition::Restore_Image(PartitionSettings *part_settings) {
+ }
+ 
+ bool TWPartition::Update_Size(bool Display_Error) {
++	if (Super_Mapping_Stale)
++		return false;
+ 	bool ret = false, Was_Already_Mounted = false, ro = false;
+ 
+ 	Find_Actual_Block_Device();
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index 8a3b7db..d8ba5ed 100644
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -1887,6 +1887,8 @@ void TWPartitionManager::Update_System_Details(void) {
+ 
+ 	gui_msg("update_part_details=Updating partition details...");
+ 	for (iter = Partitions.begin(); iter != Partitions.end(); iter++) {
++		if ((*iter)->Super_Mapping_Stale)
++			continue;
+ 		(*iter)->Update_Size(true);
+ 		if ((*iter)->Can_Be_Mounted) {
+ 			if ((*iter)->Mount_Point == Get_Android_Root_Path()) {
+@@ -3626,6 +3628,23 @@ bool TWPartitionManager::Prepare_Super_Volume(TWPartition* twrpPart) {
+     return true;
+ }
+ 
++void TWPartitionManager::Disable_Stale_Super_Volumes() {
++	// The source dm devices may still exist but now point into unrelated
++	// target filesystems. Leave dm teardown and slot selection to reboot.
++	for (auto* part : Partitions) {
++		if (!part->Is_Super)
++			continue;
++		if (!part->UnMount(false) || part->Is_Mounted())
++			LOGERR("Old slot mount still busy: %s\n", part->Mount_Point.c_str());
++		part->Super_Mapping_Stale = true;
++		part->Can_Be_Mounted = false;
++		part->Is_Present = false;
++		part->Size = part->Used = part->Free = part->Backup_Size = 0;
++	}
++	DataManager::SetValue(TW_BACKUP_SYSTEM_SIZE, 0);
++	Update_System_Details();
++}
++
+ bool TWPartitionManager::Prepare_All_Super_Volumes() {
+ 	bool status = true;
+ 	std::vector<TWPartition*>::iterator iter;
+diff --git a/partitions.hpp b/partitions.hpp
+index 843dfe5..49a789b 100644
+--- a/partitions.hpp
++++ b/partitions.hpp
+@@ -298,6 +298,7 @@ private:
+ 	};
+ 
+ 	std::vector<partition_fs_flags_struct> fs_flags;                          // This vector stores mount flags and options for different file systems for the same partition
++	bool Super_Mapping_Stale = false;
+ 	bool Is_Super;															  // States whether partition should be loaded from the super partition
+ 
+ friend class TWPartitionManager;
+@@ -380,6 +381,7 @@ public:
+ 	void Translate_Partition_Display_Names();                                 // Updates display names based on translations
+ 	bool Decrypt_Adopted();                                                   // Attempt to identy and decrypt any adopted storage partitions
+ 	void Remove_Partition_By_Path(string Path);                               // Removes / erases a partition entry from the partition list
++	void Disable_Stale_Super_Volumes();
+ 	bool Prepare_All_Super_Volumes();										  // Prepare all known super volumes from super partition
+ 	bool Flash_Image(string& path, string& filename);                         // Flashes an image to a selected partition from the partition list
+ 	bool Restore_Partition(struct PartitionSettings *part_settings);          // Restore the partitions based on type
+diff --git a/twrpinstall/twinstall.cpp b/twrpinstall/twinstall.cpp
+index 6abccea..890e340 100644
+--- a/twrpinstall/twinstall.cpp
++++ b/twrpinstall/twinstall.cpp
+@@ -341,7 +341,10 @@ int TWinstall_zip(const char* path, int* wipe_cache, bool check_for_digest) {
+ 				PartitionManager.UnMount_By_Path("/vendor", false);
+ 			if (!system_mount_state)
+ 				PartitionManager.UnMount_By_Path(PartitionManager.Get_Android_Root_Path(), false);
+-			if (android::base::GetBoolProperty("ro.virtual_ab.enabled", false)) {
++			if (android::base::GetBoolProperty("twrp.super.source_stale", false)) {
++				PartitionManager.Disable_Stale_Super_Volumes();
++				gui_warn("source_super_stale=The update can reuse the old slot's space. Its logical partitions are unavailable until reboot.");
++			} else if (android::base::GetBoolProperty("ro.virtual_ab.enabled", false)) {
+ 				PartitionManager.Unlock_Block_Partitions();
+ 				PartitionManager.Prepare_All_Super_Volumes();
+ 				gui_warn("mount_vab_partitions=Devices on super may not mount until rebooting recovery.");

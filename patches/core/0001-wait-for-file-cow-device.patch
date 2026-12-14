@@ -1,0 +1,24 @@
+diff --git a/fs_mgr/libsnapshot/snapshot.cpp b/fs_mgr/libsnapshot/snapshot.cpp
+index 3fcc26e..e0d6021 100644
+--- a/fs_mgr/libsnapshot/snapshot.cpp
++++ b/fs_mgr/libsnapshot/snapshot.cpp
+@@ -3070,7 +3070,18 @@ Return SnapshotManager::InitializeUpdateSnapshots(
+         }
+ 
+         std::string cow_path;
+-        if (!images_->GetMappedImageDevice(cow_name, &cow_path)) {
++        // In recovery MapImageWithDeviceMapper returns a major:minor pair.
++        // File-only COWs skip the composite dm.CreateDevice() wait. ueventd
++        // may still be removing a previous occupant of the same dm-N.
++        if (device_->IsRecovery() && it->second.cow_partition_size() == 0 &&
++            it->second.cow_file_size() > 0) {
++            auto& dm = DeviceMapper::Instance();
++            if (!dm.WaitForDevice(cow_name, 10s, &cow_path) ||
++                dm.GetDmDeviceNameByPath(cow_path) != cow_name) {
++                LOG(ERROR) << "COW mapping not ready for " << cow_name;
++                return Return::Error();
++            }
++        } else if (!images_->GetMappedImageDevice(cow_name, &cow_path)) {
+             LOG(ERROR) << "Cannot determine path for " << cow_name;
+             return Return::Error();
+         }

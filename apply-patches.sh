@@ -19,5 +19,7 @@ apply_patch_group() {
 }
 
 apply_patch_group bootable/recovery "$TREE"/patches/*.patch
+apply_patch_group system/core "$TREE"/patches/core/*.patch
+apply_patch_group system/update_engine "$TREE"/patches/update_engine/*.patch
 apply_patch_group system/vold "$TREE"/patches/vold/*.patch
 apply_patch_group system/sepolicy "$TREE"/patches/sepolicy/*.patch
